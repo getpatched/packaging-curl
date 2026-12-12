@@ -5,7 +5,7 @@
       "id": "cve-2026-94266-debian",
       "kind": "security",
       "file": "CVE-2026-94266-debian.patch",
-      "sha256": "37f5a982aad37773a22229242b7c275f939f5c487c0696878df81941a3c3b280",
+      "sha256": "bfd729d32ec7b96f5a9d29fac39d0c8f8361c42c95cb96ada8924a65ed127083",
       "title": "Strip credentials from CURLINFO_EFFECTIVE_URL",
       "description": "Backport upstream credential removal for effective URLs after .netrc authentication and redirects.",
       "license": "MIT",
