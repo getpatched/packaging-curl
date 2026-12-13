@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# curl's local-file upload, resume, and byte-range tests need no network servers.
-cases=(204 205 231 1016 1017 1018 1019 1020)
+# Exercise file transfers and require a positive pass for the loopback cache test.
+cases=(204 205 231 1016 1017 1018 1019 1020 1510)
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
@@ -20,7 +20,7 @@ from pathlib import Path
 log, status, *cases = sys.argv[1:]
 output = Path(log).read_text(errors="replace")
 passed = set(re.findall(r"^PASS: (\d+) - ", output, re.MULTILINE))
-suite = ET.Element("testsuite", name="curl upstream file transfers")
+suite = ET.Element("testsuite", name="curl upstream transfers and connection cache")
 failures = 0
 for number in cases:
     case = ET.SubElement(suite, "testcase", classname="curl.upstream", name=f"test{number}")

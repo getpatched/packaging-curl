@@ -30,6 +30,10 @@
       {
         "path": "patches/CVE-2026-94266-debian.patch",
         "spdx": "MIT"
+      },
+      {
+        "path": "patches/test1510-distinct-idle-times.patch",
+        "spdx": "MIT"
       }
     ],
     "earlyBinaryLicenseId": null,
