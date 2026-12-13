@@ -8,6 +8,7 @@ case "$profile" in
   openssl) flags=(--with-openssl --with-openssl-quic --with-nghttp3 --enable-threaded-resolver) ;;
   gnutls) flags=(--with-gnutls --with-ngtcp2 --with-nghttp3 --enable-threaded-resolver) ;;
   debug-memory) flags=(--with-openssl --enable-debug --enable-curldebug --disable-threaded-resolver --disable-ares) ;;
+  direct-ipv4) flags=(--with-openssl --disable-proxy --disable-ipv6 --without-libidn2) ;;
   *) exit 2 ;;
 esac
 python3 - "$report" <<'PY'
@@ -34,6 +35,12 @@ printf '%s\n' "$version"
 case "$profile" in
   openssl) grep -F 'OpenSSL/' <<<"$version"; grep -w HTTP3 <<<"$version" ;;
   gnutls) grep -F 'GnuTLS/' <<<"$version"; grep -w HTTP3 <<<"$version" ;;
+  direct-ipv4)
+    grep -F 'OpenSSL/' <<<"$version"
+    grep -Fx '#define CURL_DISABLE_PROXY 1' lib/curl_config.h
+    grep -Fx '/* #undef USE_IPV6 */' lib/curl_config.h
+    grep -Fx '/* #undef HAVE_LIBIDN2 */' lib/curl_config.h
+    if grep -E '^Features:.* (IPv6|IDN)( |$)' <<<"$version"; then exit 1; fi ;;
   debug-memory)
     grep -F 'OpenSSL/' <<<"$version"
     grep -w Debug <<<"$version"

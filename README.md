@@ -18,7 +18,8 @@ Package CI tests the target distribution and architecture in Linux containers. T
 ### Paired source tests on Debian Trixie amd64
 
 The [test profiles](ci/debian-trixie-amd64/test-matrix.json) add OpenSSL and GnuTLS builds with HTTP/3
-and a debug build with memory tracking and a synchronous resolver. Each uses the
+and a debug build with memory tracking and a synchronous resolver. A separate direct IPv4 build
+exercises tests that require proxy support, IPv6 or IDN to be absent. Each uses the
 [pinned 1,850-case inventory](ci/debian-trixie-amd64/coverage.sh) before and after the recipe changes.
 Inspect each source-coverage artifact for missing IDs, lost passes and feature restrictions.
 The harness can truncate skip lists. Unresolved reasons stay flagged. All nonpasses block CI, including

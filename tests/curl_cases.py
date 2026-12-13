@@ -39,8 +39,9 @@ runtime = set()
 def stage(reason):
     # runtests.pl filters features before numbering. servers.pm can emit
     # similar diagnostics only after the test has received an ordinal.
-    if (reason.startswith("failed starting ") or reason.endswith(" server support")
-            or reason in ("no gnutls-serv (with SRP support)", "openssl engine not supported",
+    if (reason.startswith(("failed starting ", "failed stopping ", "no server for ")) or reason.endswith(" server support")
+            or reason in ("no stunnel", "no gnutls-serv", "no server specified",
+                          "no gnutls-serv (with SRP support)", "openssl engine not supported",
                           "CURLOPT_CAINFO_BLOB is not supported")):
         return "runtime"
     if reason in ("curl lacks TLS-SRP support", "curl lacks TLS-EXT support"):
@@ -114,6 +115,8 @@ mixed = set()
 group_names = set()
 disabled = {int(x) for x in Path("tests/data/DISABLED").read_text().split("%if", 1)[0].splitlines()
             if x.strip().isdigit()}
+if sum(int(group[1]) for group in groups) > len(expected):
+    sys.exit("More skips than cases")
 for why, count, listed, more in groups:
     ordered = [int(k) for k in listed.split(", ")]
     ids = set(ordered)
@@ -133,6 +136,15 @@ for why, count, listed, more in groups:
             if ordered != sorted(disabled)[:9]:
                 sys.exit("Disabled skip list does not match the pinned IDs")
             ids, rest = disabled, 0
+    # Arrival order can differ from the numerically sorted summary.
+    # An explicit ID after the cutoff consumes one of this group's slots.
+    cutoff = max(ids)
+    for key, reason in explicit_skips.items():
+        if reason == why and key not in ids:
+            if key <= cutoff or not rest:
+                sys.exit("Explicit skip disagrees with reported group")
+            ids.add(key)
+            rest -= 1
     for key in ids:
         if key in explicit_skips and explicit_skips[key] != why:
             sys.exit("Inconsistent reported skip reason")
@@ -140,7 +152,7 @@ for why, count, listed, more in groups:
         record(key, value)
     if rest:
         deferred[why] = (rest, value)
-        cutoffs.extend([(max(ids), stage(why))] * rest)
+        cutoffs.extend([(cutoff, stage(why))] * rest)
 
 passed = sum(v == "pass" for v in seen.values())
 ran = passed + sum(v.startswith("fail") for v in seen.values())
