@@ -20,13 +20,24 @@ Forwarded: no
 +$ENV{"NGHTTPX"} = "/build/test-bin/nghttpx";
  if (!$ENV{"NGHTTPX"}) {
      $ENV{"NGHTTPX"} = checktestcmd("nghttpx");
-@@ -3051,4 +3052,5 @@
+@@ -679,3 +680,10 @@
+             # TLS-SRP enabled
+             $feature{"TLS-SRP"} = $feat =~ /TLS-SRP/i;
++            if($feature{"GnuTLS"}) {
++                my $probe = `/build/test-bin/gnutls-srp`;
++                die "GnuTLS SRP probe failed" if $? || $probe !~ /^(supported|unimplemented)\n\z/;
++                die "GnuTLS SRP feature missing" if $probe eq "supported\n" && !$feature{"TLS-SRP"};
++                $feature{"TLS-SRP"} = 0 if $probe eq "unimplemented\n";
++                logmsg "GnuTLS SRP client: $probe";
++            }
+             # PSL enabled
+@@ -3051,4 +3059,5 @@
                      elsif(!$error) {
                          $ok++; # successful test counter
 +                        logmsg "GP-CURL-PASS $testnum\n" if(!$short);
                      }
                  }
-@@ -3147,5 +3149,5 @@
+@@ -3147,5 +3156,5 @@
          # skipped
          my $c=0;
 -        my $max = 9;

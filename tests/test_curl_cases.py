@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -6,19 +7,31 @@ import unittest
 
 
 class Reporting(unittest.TestCase):
-    def run_log(self, log, success, count=2, disabled=(), stderr=""):
+    def run_log(self, log, success, count=2, disabled=(), stderr="", add_markers=True):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             (root / "tests/data").mkdir(parents=True)
             (root / "tests/data/DISABLED").write_text("".join(f"{n}\n" for n in disabled))
             report = root / "report"
             report.write_text("".join(f"case\t{n}\n" for n in range(1, count + 1)))
+            if add_markers:
+                for key in re.findall(r"^test (\d+)\.\.\.[^\n]*\n--p----e---\s+OK \(", log, re.M):
+                    log += f"GP-CURL-PASS {int(key)}\n"
             (root / "log").write_text(log)
             (root / "log.err").write_text(stderr)
             result = subprocess.run([sys.executable, "-I", Path(__file__).resolve().with_name("curl_cases.py"),
                                      report, "log", "log.err"], cwd=root, capture_output=True)
             self.assertEqual(result.returncode == 0, success, result.stderr)
             return report.read_text().splitlines()[count:]
+
+    def test_marker_identity(self):
+        log = ("test 0001...[first]\n--p----e--- OK (1   out of 1, remaining: 00:01, took 0.1s, duration: 00:01)\n"
+               "TESTDONE: 1 tests were considered during 1 seconds.\n"
+               "TESTDONE: 1 tests out of 1 reported OK: 100%\n")
+        marker = "GP-CURL-PASS 1\n"
+        self.run_log(log + marker, True, 1, add_markers=False)
+        for extra in ("", "GP-CURL-PASS 2\n", marker + marker, "GP-CURL-PASS junk\n", marker + "GP-CURL-PASS 2\n"):
+            self.run_log(log + extra, False, 1, add_markers=False)
 
     def test_complete_reasons(self):
         log = ("test 0001...[first]\n--p----e--- OK (1   out of 1, remaining: 00:01, took 0.1s, duration: 00:01)\n"
@@ -134,7 +147,7 @@ class Reporting(unittest.TestCase):
         conflict += "TESTDONE: 1 tests out of 2 reported OK: 50%\nTESTFAIL: These test cases failed: 2\n"
         self.assertEqual(self.run_log(conflict, False), [])
         alert = passed.replace("--p", "** ALERT! memory tracking with no output file?\n--p", 1)
-        self.assertEqual(self.run_log(alert, False), ["unavailable\t1\tmemory-output-missing", "pass\t2"])
+        self.assertEqual(self.run_log(alert + "GP-CURL-PASS 1\n", False), ["unavailable\t1\tmemory-output-missing", "pass\t2"])
         failure = passed.replace("2 tests out", "1 tests out").replace(" OK (", " bad (", 1)
         self.assertIn("fail\t1\tharness", self.run_log(failure + "TESTFAIL: These test cases failed: 1\n", False))
         self.run_log(passed + first, False)

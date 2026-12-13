@@ -14,6 +14,11 @@ case "$1" in
 esac
 patch -p1 --fuzz=0 < /recipe/tests/test-harness.patch
 cd "$root"
+# Debian exports the GnuTLS SRP ABI even when compiled without SRP.
+# Check the actual client capability before running either test backend.
+cc -Wall -Werror /recipe/tests/gnutls-srp.c -lgnutls -o ./gnutls-srp
+./gnutls-srp
+cp ./gnutls-srp /build/test-bin/
 tar xf /test-assets/gnutls28_3.8.9.orig.tar.xz
 tar xf /test-assets/ngtcp2_1.11.0.orig.tar.xz
 tar xf /test-assets/nghttp2_1.64.0.orig.tar.gz
