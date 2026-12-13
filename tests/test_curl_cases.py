@@ -28,11 +28,48 @@ class Reporting(unittest.TestCase):
                'TESTINFO: "no debug" 10 times (16, 17, 18, 19, 20, 21, 22, 23, 24 and 1 more)\n'
                'TESTINFO: "no proxy" 10 times (26, 27, 28, 29, 30, 31, 32, 33, 34 and 1 more)\n'
                "TESTDONE: 1 tests out of 1 reported OK: 100%\n")
+        features = log.replace("no debug", "curl lacks Debug support").replace("no proxy", "curl has proxy support")
+        self.run_log(features.replace("out of 1,", "out of 2,"), False, 35, range(2, 16))
+        mixed = features.replace("curl has proxy support", "failed starting SSH server")
+        for total in (10, 11, 12):
+            self.run_log(mixed.replace("out of 1,", f"out of {total},"), total == 11, 35, range(2, 16))
+        ambiguous = mixed.replace("35 tests were considered", "36 tests were considered")
+        ambiguous = ambiguous.replace("34 tests were skipped", "35 tests were skipped")
+        ambiguous = ambiguous.replace("TESTDONE: 1 tests out", 'TESTINFO: "curl lacks TLS-SRP support" 1 time (36)\nTESTDONE: 1 tests out')
+        for total in (10, 11, 12, 13):
+            self.run_log(ambiguous.replace("out of 1,", f"out of {total},"), total in (11, 12), 36, range(2, 16))
+        split = mixed.replace("0001...", "0025...").replace("out of 1,", "out of 11,")
+        split = split.replace("16, 17, 18, 19, 20, 21, 22, 23, 24",
+                                                             "1, 16, 17, 18, 19, 20, 21, 22, 23")
+        self.run_log(split, True, 35, range(2, 16))
+        self.run_log(split.replace("(1   out", "(2   out"), False, 35, range(2, 16))
+        self.run_log(log.replace("33, 34 and", "33, 35 and").replace("23, 24 and", "23, 34 and"),
+                     False, 35, range(2, 16))
         rows = self.run_log(log, True, 35, range(2, 16))
         self.assertEqual([x for x in rows if x.startswith("pass")], ["pass\t1"])
         self.assertEqual(sum(x.startswith("disabled") for x in rows), 14)
         for key in (25, 35):
             self.assertIn(f"skip\t{key}\ttruncated-reasons", rows)
+
+    def test_preflight_and_runtime_skips(self):
+        log = ("test 0001 SKIPPED: curl lacks Schannel support\n"
+               "test 0002...[second]\n--p----e--- OK (1   out of 2, remaining: 00:01, took 0.1s, duration: 00:01)\n"
+               "test 0003 SKIPPED: failed starting HTTP/3 server\n"
+               "TESTDONE: 3 tests were considered during 1 seconds.\n"
+               "TESTINFO: 2 tests were skipped due to these restraints:\n"
+               'TESTINFO: "curl lacks Schannel support" 1 time (1)\n'
+               'TESTINFO: "failed starting HTTP/3 server" 1 time (3)\n'
+               "TESTDONE: 1 tests out of 1 reported OK: 100%\n")
+        self.assertIn("pass\t2", self.run_log(log, True, 3))
+        for why in ("curl lacks ftp server support", "curl lacks TLS-SRP support"):
+            runtime = log.replace("failed starting HTTP/3 server", why)
+            self.assertIn("pass\t2", self.run_log(runtime, True, 3))
+        self.assertEqual(self.run_log(log.replace("(1   out", "(2   out"), False, 3), [])
+        self.run_log(log.replace("out of 2,", "out of 1,"), False, 3)
+        swapped = log.replace("0001", "0004").replace("0003", "0001").replace("0004", "0003")
+        swapped = swapped.replace("(1)","(4)").replace("(3)", "(1)").replace("(4)", "(3)")
+        self.run_log(swapped, False, 3)
+        self.assertIn("pass\t2", self.run_log(swapped.replace("(1   out", "(2   out"), True, 3))
 
     def test_outcomes(self):
         first = "test 0001...[first]\n--p----e--- OK (1   out of 2, remaining: 00:01, took 0.1s, duration: 00:01)\n"
