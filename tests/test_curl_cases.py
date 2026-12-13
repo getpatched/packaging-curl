@@ -71,6 +71,24 @@ class Reporting(unittest.TestCase):
         self.run_log(swapped, False, 3)
         self.assertIn("pass\t2", self.run_log(swapped.replace("(1   out", "(2   out"), True, 3))
 
+    def test_out_of_order_explicit_skip(self):
+        log = ("test 0010 SKIPPED: no stunnel\n"
+               "test 0011...[last]\n--p----e--- OK (11 out of 11, remaining: 00:01, took 0.1s, duration: 00:01)\n"
+               "TESTDONE: 11 tests were considered during 1 seconds.\n"
+               "TESTINFO: 10 tests were skipped due to these restraints:\n"
+               'TESTINFO: "no stunnel" 10 times (1, 2, 3, 4, 5, 6, 7, 8, 9 and 1 more)\n'
+               "TESTDONE: 1 tests out of 1 reported OK: 100%\n")
+        for reason in ("no stunnel", "no gnutls-serv", "failed stopping FTP", "no server for FTP", "no server specified"):
+            example = log.replace("no stunnel", reason)
+            self.assertIn("skip\t10\t" + reason.lower().replace(" ", "-"), self.run_log(example, True, 11))
+            self.run_log(example.replace("(11 out of 11", "(10 out of 10"), False, 11)
+        partial = log.replace("0010", "0011").replace("0011...", "0012...").replace("11 out of 11", "12 out of 12")
+        partial = partial.replace("11 tests were considered", "12 tests were considered")
+        partial = partial.replace("10 tests were skipped", "11 tests were skipped").replace("10 times", "11 times")
+        self.assertIn("skip\t10\tno-stunnel", self.run_log(partial.replace("1 more", "2 more"), True, 12))
+        self.run_log(log.replace("10 times", "10000000 times"), False, 11)
+        self.run_log(log.replace("no stunnel", "no server specified", 1), False, 11)
+
     def test_outcomes(self):
         first = "test 0001...[first]\n--p----e--- OK (1   out of 2, remaining: 00:01, took 0.1s, duration: 00:01)\n"
         both = first + first.replace("0001", "0002").replace("(1 ", "(2 ")
