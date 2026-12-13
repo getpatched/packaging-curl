@@ -1,0 +1,44 @@
+Description: Report exact upstream IDs and declare the HTTP proxy required by test 445.
+ The isolated test servers are resolved only inside the curl harness. This
+ patch runs in the disposable test tree after source packaging.
+Author: GetPatched Maintainers
+Forwarded: no
+
+--- a/tests/data/test445
++++ b/tests/data/test445
+@@ -26,4 +26,5 @@
+ <client>
+ <features>
++proxy
+ gopher
+ dict
+--- a/tests/runtests.pl
++++ b/tests/runtests.pl
+@@ -316,4 +316,5 @@
+ # Check if we have nghttpx available and if it talks http/3
+ my $nghttpx_h3 = 0;
++$ENV{"NGHTTPX"} = "/build/test-bin/nghttpx";
+ if (!$ENV{"NGHTTPX"}) {
+     $ENV{"NGHTTPX"} = checktestcmd("nghttpx");
+@@ -3051,4 +3052,5 @@
+                     elsif(!$error) {
+                         $ok++; # successful test counter
++                        logmsg "GP-CURL-PASS $testnum\n" if(!$short);
+                     }
+                 }
+@@ -3147,5 +3149,5 @@
+         # skipped
+         my $c=0;
+-        my $max = 9;
++        my $max = scalar @teststat;
+         for(0 .. scalar @teststat) {
+             my $t = $_;
+--- a/tests/sshhelp.pm
++++ b/tests/sshhelp.pm
+@@ -362,5 +362,5 @@
+ #
+ sub find_httptlssrv {
+-    my $p = find_exe_file_hpath($httptlssrvexe);
++    my $p = "/build/test-bin/gnutls-serv";
+     if($p) {
+         my @o = `"$p" -l`;

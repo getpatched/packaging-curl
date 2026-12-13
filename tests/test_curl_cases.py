@@ -20,6 +20,17 @@ class Reporting(unittest.TestCase):
             self.assertEqual(result.returncode == 0, success, result.stderr)
             return report.read_text().splitlines()[count:]
 
+    def test_complete_reasons(self):
+        log = ("test 0001...[first]\n--p----e--- OK (1   out of 1, remaining: 00:01, took 0.1s, duration: 00:01)\n"
+               "TESTDONE: 11 tests were considered during 1 seconds.\n"
+               "TESTINFO: 10 tests were skipped due to these restraints:\n"
+               'TESTINFO: "curl lacks Debug support" 10 times (2, 3, 4, 5, 6, 7, 8, 9, 10, 11)\n'
+               "TESTDONE: 1 tests out of 1 reported OK: 100%\n")
+        rows = self.run_log(log, True, 11)
+        self.assertIn("skip\t11\tcurl-lacks-debug-support", rows)
+        self.run_log(log.replace("10, 11)", "10, 10)"), False, 11)
+        self.run_log(log.replace("10, 11)", "10)"), False, 11)
+
     def test_truncated_groups(self):
         log = ("test 0001...[first]\n--p----e--- OK (1   out of 1, remaining: 00:01, took 0.1s, duration: 00:01)\n"
                "TESTDONE: 35 tests were considered during 1 seconds.\n"

@@ -120,7 +120,7 @@ if sum(int(group[1]) for group in groups) > len(expected):
 for why, count, listed, more in groups:
     ordered = [int(k) for k in listed.split(", ")]
     ids = set(ordered)
-    if why in group_names or ordered != sorted(ids) or len(ids) != min(9, int(count)):
+    if why in group_names or ordered != sorted(ids) or len(ids) != (min(9, int(count)) if more else int(count)):
         sys.exit("Unexpected skip list structure")
     group_names.add(why)
     rest = int(more or 0)
@@ -133,7 +133,7 @@ for why, count, listed, more in groups:
             sys.exit("Progress denominator includes disabled cases")
         value = "disabled\tupstream"
         if ids <= disabled and len(disabled) == int(count):
-            if ordered != sorted(disabled)[:9]:
+            if ordered != sorted(disabled)[:len(ordered)]:
                 sys.exit("Disabled skip list does not match the pinned IDs")
             ids, rest = disabled, 0
     # Arrival order can differ from the numerically sorted summary.

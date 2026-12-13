@@ -28,3 +28,14 @@ HTTP/3 client support alone cannot establish server coverage. This recipe target
 
 The distribution builds and installed checks remain mandatory. The weekly default-branch schedule
 rechecks the pinned package alongside signed-index drift. Neither path publishes a release.
+
+### Test-only server compatibility
+
+The [offline preparation hook](ci/debian-trixie-amd64/prepare-tests.sh) builds
+SRP-enabled gnutls-serv and HTTP/3-enabled nghttpx from [pinned Debian sources](ci/debian-trixie-amd64/test-assets.json).
+The servers run only in the isolated build container. Curl uses its normal distribution
+libraries. The [test harness patch](tests/test-harness.patch) selects those helpers,
+declares the proxy required by test 445 and records all skipped IDs and individual
+successes. It applies after native source packaging. Test 445 still runs on proxy builds.
+Both supplemental phases use the same test 1510 timing and harness, while only the
+patched phase receives the security change.
