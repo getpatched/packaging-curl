@@ -22,9 +22,9 @@ permissions:
 jobs:
   package:
     if: github.event_name != 'schedule' && !inputs.drift && (github.event_name != 'push' || !github.event.deleted)
-    uses: getpatched/actions/.github/workflows/package-ci.yml@dfffc69a91ddbe591782781124551c172fa6a426
+    uses: getpatched/actions/.github/workflows/package-ci.yml@ec6bbec7a5365d0f1ee8ac20a0e400dd5b504b07
     with:
-      tooling_ref: dfffc69a91ddbe591782781124551c172fa6a426
+      tooling_ref: ec6bbec7a5365d0f1ee8ac20a0e400dd5b504b07
       paired_scan: true
   drift:
     if: github.event_name == 'schedule' || inputs.drift
