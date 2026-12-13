@@ -7,6 +7,11 @@ logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
 for build in build build-gnutls; do
+  version=$("debian/$build/src/curl" --version)
+  case "$build" in
+    build) grep -F 'OpenSSL/' <<<"${version%%$'\n'*}" ;;
+    build-gnutls) grep -F 'GnuTLS/' <<<"${version%%$'\n'*}" ;;
+  esac
   status=0
   timeout --kill-after=10s 180s make -C "debian/$build/tests" am-test \
     "TFLAGS=-n -c ../src/curl ${cases[*]}" >"$logs/$build.log" 2>&1 || status=$?
