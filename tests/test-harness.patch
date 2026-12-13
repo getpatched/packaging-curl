@@ -1,4 +1,5 @@
 Description: Report exact upstream IDs and declare the HTTP proxy required by test 445.
+ Require successful engine enumeration and a precise CA capability result.
  The isolated test servers are resolved only inside the curl harness. This
  patch runs in the disposable test tree after source packaging.
 Author: GetPatched Maintainers
@@ -53,3 +54,38 @@ Forwarded: no
 +    my $p = "/build/test-bin/gnutls-serv";
      if($p) {
          my @o = `"$p" -l`;
+--- a/tests/libtest/test307.pl
++++ b/tests/libtest/test307.pl
+@@ -34,9 +34,11 @@
+     exit 2;
+ }
+-while( <CURL> )
+-{
+-    exit 0 if ( /openssl/ );
++my @engines = <CURL>;
++if (!close(CURL) || @engines < 2 || shift(@engines) ne "Build-time engines:\n"
++    || grep { !/^  [a-zA-Z0-9_.-]+\n\z/ } @engines) {
++    print "Engine enumeration failed\n";
++    exit 2;
+ }
+-close CURL;
++exit 0 if grep { /^  openssl\n\z/ } @engines;
+ print "openssl engine not supported\n";
+ exit 1;
+--- a/tests/libtest/lib678.c
++++ b/tests/libtest/lib678.c
+@@ -109,7 +109,13 @@
+     if(e) {
+       w = curl_easy_setopt(e, CURLOPT_CAINFO_BLOB, &blob);
+-      if(w)
++      if(w == CURLE_NOT_BUILT_IN)
+         curl_mprintf("CURLOPT_CAINFO_BLOB is not supported\n");
++      else if(w)
++        curl_mprintf("CAINFO_BLOB probe failed\n");
+       curl_easy_cleanup(e);
++    }
++    else {
++      curl_mprintf("CAINFO_BLOB initialization failed\n");
++      w = CURLE_FAILED_INIT;
+     }
+     res = w;
