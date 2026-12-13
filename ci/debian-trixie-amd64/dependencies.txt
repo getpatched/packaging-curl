@@ -1,1 +1,10 @@
 nghttp2-proxy
+libc-ares-dev
+libwolfssl-dev
+libev-dev
+libunistring-dev
+libtasn1-6-dev
+nettle-dev
+libgmp-dev
+libxml2-dev
+libjansson-dev
