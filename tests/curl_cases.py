@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import re
 import sys
@@ -8,6 +9,9 @@ text = log.read_text(errors="replace")
 seen = {}
 # No diagnostic stream may supply a success or cancel a failure.
 failure = re.compile(r"\bFAILED\b|\*\* MEMORY FAILURE|^\s*FAIL(?:\s+\d+)?[: ]|FAIL-IGNORED|FAIL-RETRIED|(?:IGNORED|RETRIED): failed tests:")
+diagnostic_error = re.compile(r"(?im)^\s*(?:\d+:\s*)?error:")
+if diagnostic_error.search(text) or diagnostic_error.search(diagnostics.read_text(errors="replace")):
+    sys.exit("Curl harness error")
 for line in diagnostics.read_text(errors="replace").splitlines():
     if failure.search(line) or re.search(r"RUN: failed to start|GnuTLS SRP client:|GP-CURL-PASS|TESTFAIL:|TESTDONE:|TESTINFO:|SKIPPED:|\*\* ALERT! memory tracking", line):
         sys.exit("Unexpected harness outcome on stderr")
@@ -100,6 +104,11 @@ for line in text.splitlines():
         if (index in positions or not 1 <= index <= total <= len(expected)
                 or denominator is not None and total != denominator):
             sys.exit("Inconsistent curl test counters")
+        if os.environ.get("GP_CURL_PROFILE") == "debug-memory" and line[8] != "m":
+            # Pure Perl commands have no libcurl allocation log.
+            definition = Path(f"tests/data/test{active}").read_text(errors="replace")
+            if not re.search(r'^<command type="perl">$' , definition, re.M):
+                sys.exit(f"Missing allocation check for {active}")
         positions[index] = active
         denominator = total
         record(active, "pass")

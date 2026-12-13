@@ -29,6 +29,11 @@ for build, backend in (("build", "openssl"), ("build-gnutls", "gnutls")):
     output = (logs / f"{build}.log").read_text(errors="replace")
     status = (logs / f"{build}.status").read_text().strip()
     passed = Counter(re.findall(r"^PASS: (\d+) - ", output, re.MULTILINE))
+    totals = re.findall(r"^TESTDONE:.*$", output, re.MULTILINE)
+    if (passed != Counter(cases) or len(re.findall(r"^PASS:", output, re.MULTILINE)) != len(cases)
+            or len(totals) != 2 or not re.fullmatch(r"TESTDONE: 9 tests were considered during \d+ seconds\.", totals[0])
+            or totals[1] != "TESTDONE: 9 tests out of 9 reported OK: 100%"):
+        sys.exit(f"Missing, extra or malformed results in {backend}")
     for number in cases:
         case = ET.SubElement(suite, "testcase", classname=f"curl.{backend}", name=f"test{number}")
         if passed[number] != 1:

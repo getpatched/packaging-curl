@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -7,11 +8,12 @@ import unittest
 
 
 class Reporting(unittest.TestCase):
-    def run_log(self, log, success, count=2, disabled=(), stderr="", add_markers=True):
+    def run_log(self, log, success, count=2, disabled=(), stderr="", add_markers=True, profile="openssl"):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             (root / "tests/data").mkdir(parents=True)
             (root / "tests/data/DISABLED").write_text("".join(f"{n}\n" for n in disabled))
+            (root / "tests/data/test1").write_text("<command>\n")
             report = root / "report"
             report.write_text("".join(f"case\t{n}\n" for n in range(1, count + 1)))
             if add_markers:
@@ -20,7 +22,8 @@ class Reporting(unittest.TestCase):
             (root / "log").write_text(log)
             (root / "log.err").write_text(stderr)
             result = subprocess.run([sys.executable, "-I", Path(__file__).resolve().with_name("curl_cases.py"),
-                                     report, "log", "log.err"], cwd=root, capture_output=True)
+                                     report, "log", "log.err"], cwd=root, capture_output=True,
+                                    env=dict(os.environ, GP_CURL_PROFILE=profile))
             self.assertEqual(result.returncode == 0, success, result.stderr)
             return report.read_text().splitlines()[count:]
 
@@ -28,6 +31,9 @@ class Reporting(unittest.TestCase):
         log = ("test 0001...[first]\n--p----e--- OK (1   out of 1, remaining: 00:01, took 0.1s, duration: 00:01)\n"
                "TESTDONE: 1 tests were considered during 1 seconds.\n"
                "TESTDONE: 1 tests out of 1 reported OK: 100%\n")
+        self.run_log(log, False, 1, profile="debug-memory")
+        self.run_log(log.replace("e--- OK", "em-- OK") + "GP-CURL-PASS 1\n", True, 1,
+                     add_markers=False, profile="debug-memory")
         marker = "GP-CURL-PASS 1\n"
         self.run_log(log + marker, True, 1, add_markers=False)
         for extra in ("", "GP-CURL-PASS 2\n", marker + marker, "GP-CURL-PASS junk\n", marker + "GP-CURL-PASS 2\n"):
@@ -134,7 +140,8 @@ class Reporting(unittest.TestCase):
         for broken in ("NOT\nOK (", "1: exit FAILED\nOK (", "OK ("):
             self.run_log(passed.replace("--p----e--- OK (", broken), False)
         self.run_log("test 0001 SKIPPED: unsupported\n" + passed, False)
-        for marker in ("RUN: failed to start the HTTP/3 server", "GnuTLS SRP client: supported",
+        for marker in ("ERROR: cannot write file", "error: test1:42: %endif had no %if",
+                       "RUN: failed to start the HTTP/3 server", "GnuTLS SRP client: supported",
                        "1: protocol FAILED!", "1: data FAILED:", "1: exit FAILED", "** MEMORY FAILURE",
                        "FAIL 1: 'first' HTTP", "RETRIED: failed tests: 1"):
             self.assertEqual(self.run_log(marker + "\n" + passed, False), [])

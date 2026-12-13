@@ -33,13 +33,19 @@ Forwarded: no
 +            }
              # PSL enabled
              $feature{"PSL"} = $feat =~ /PSL/i;
-@@ -3051,4 +3059,5 @@
+@@ -1696,4 +1704,5 @@
+         else {
+             my @memdata=`$memanalyze "$logdir/$MEMDUMP"`;
++            die "Memory analyzer failed" if $?;
+             my $leak=0;
+             for(@memdata) {
+@@ -3051,4 +3060,5 @@
                      elsif(!$error) {
                          $ok++; # successful test counter
 +                        logmsg "GP-CURL-PASS $testnum\n" if(!$short);
                      }
                  }
-@@ -3147,5 +3156,5 @@
+@@ -3147,5 +3157,5 @@
          # skipped
          my $c=0;
 -        my $max = 9;
