@@ -14,3 +14,16 @@ GitHub Actions builds the patched Debian packages, verifies a signed APT install
 Package CI tests the target distribution and architecture in Linux containers. The containers share the runner kernel. This recipe has no kernel-specific test matrix. [GetPatched support scope](https://github.com/getpatched/platform/blob/main/docs/project-policies.md#support-scope)
 
 [Package manifest](package-manifest.json) · [Patch metadata](patches/metadata.json)
+
+### Paired source tests on Debian Trixie amd64
+
+The [test profiles](ci/debian-trixie-amd64/test-matrix.json) add OpenSSL and GnuTLS builds with HTTP/3
+and a debug build with memory tracking and a synchronous resolver. Each uses the
+[pinned 1,850-case inventory](ci/debian-trixie-amd64/coverage.sh) before and after the recipe changes.
+Inspect each source-coverage artifact for missing IDs, lost passes and feature restrictions.
+The harness can truncate skip lists. Unresolved reasons stay flagged. All nonpasses block CI, including
+upstream-disabled cases and tests requiring a Windows Schannel build or an HTTP/3 test server.
+HTTP/3 client support alone cannot establish server coverage. This recipe targets Linux only.
+
+The distribution builds and installed checks remain mandatory. The weekly default-branch schedule
+rechecks the pinned package alongside signed-index drift. Neither path publishes a release.
