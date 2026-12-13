@@ -18,13 +18,14 @@ Package CI tests the target distribution and architecture in Linux containers. T
 ### Paired source tests on Debian Trixie amd64
 
 The [test profiles](ci/debian-trixie-amd64/test-matrix.json) add OpenSSL and GnuTLS builds with HTTP/3
-and a debug build with memory tracking and a synchronous resolver. A separate direct IPv4 build
+and a debug HTTP/3 build with memory tracking and a synchronous resolver. A separate direct IPv4 build
 exercises tests that require proxy support, IPv6 or IDN to be absent. Each uses the
 [pinned 1,850-case inventory](ci/debian-trixie-amd64/coverage.sh) before and after the recipe changes.
 Inspect each source-coverage artifact for missing IDs, lost passes and feature restrictions.
-The harness can truncate skip lists. Unresolved reasons stay flagged. All nonpasses block CI, including
-upstream-disabled cases and tests requiring a Windows Schannel build or an HTTP/3 test server.
-HTTP/3 client support alone cannot establish server coverage. This recipe targets Linux only.
+For the exact pinned versions the [shared Actions policy](https://github.com/getpatched/actions/blob/01edb6751f67463e6254482c2119ec69376effde/scripts/curl-trixie.json) requires a complete list of test IDs and
+reasons per profile. Every applicable test must pass in both phases. Missing IDs, truncated lists,
+changed exclusions, server failures and regressions block CI. The reports distinguish excluded
+cases from passes. This recipe targets Linux only.
 
 The distribution builds and installed checks remain mandatory. The weekly default-branch schedule
 rechecks the pinned package alongside signed-index drift. Neither path publishes a release.
@@ -39,3 +40,10 @@ declares the proxy required by test 445 and records all skipped IDs and individu
 successes. It applies after native source packaging. Test 445 still runs on proxy builds.
 Both supplemental phases use the same test 1510 timing and harness, while only the
 patched phase receives the security change.
+
+The Debian GnuTLS client exports an SRP symbol even when the implementation is disabled.
+[Check the runtime result](tests/gnutls-srp.c) before deciding applicability. Only
+`GNUTLS_E_UNIMPLEMENTED_FEATURE` identifies that limitation. Other errors block the build.
+Tests 320, 321, 322 and 324 must pass with OpenSSL. This test-only correction does not change
+the feature string reported by curl built against the Debian GnuTLS library. This recipe
+selects the OpenSSL package and development library for installation.

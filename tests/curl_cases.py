@@ -9,7 +9,7 @@ seen = {}
 # No diagnostic stream may supply a success or cancel a failure.
 failure = re.compile(r"\bFAILED\b|\*\* MEMORY FAILURE|^\s*FAIL(?:\s+\d+)?[: ]|FAIL-IGNORED|FAIL-RETRIED|(?:IGNORED|RETRIED): failed tests:")
 for line in diagnostics.read_text(errors="replace").splitlines():
-    if failure.search(line) or re.search(r"TESTFAIL:|TESTDONE:|TESTINFO:|SKIPPED:|\*\* ALERT! memory tracking", line):
+    if failure.search(line) or re.search(r"GP-CURL-PASS|TESTFAIL:|TESTDONE:|TESTINFO:|SKIPPED:|\*\* ALERT! memory tracking", line):
         sys.exit("Unexpected harness outcome on stderr")
 
 
@@ -240,6 +240,15 @@ if any(seen.get(key) != "fail\tharness" for key in failed_ids):
     sys.exit("Failure marker conflicts with passing outcomes")
 if any(not seen.get(key, "").startswith(("skip\t", "disabled\t")) for key in explicit_skips):
     sys.exit("Reported skip conflicts with case outcomes")
+markers = []
+for line in text.splitlines():
+    if "GP-CURL-PASS" in line:
+        marker = re.fullmatch(r"GP-CURL-PASS ([0-9]+)", line)
+        if not marker:
+            sys.exit("Malformed curl pass marker")
+        markers.append(int(marker[1]))
+if len(set(markers)) != len(markers) or set(markers) != {k for k, v in seen.items() if v == "pass"}:
+    sys.exit("Pass markers disagree with verified curl successes")
 for key in alerts:
     if seen.get(key) == "pass":
         seen[key] = "unavailable\tmemory-output-missing"

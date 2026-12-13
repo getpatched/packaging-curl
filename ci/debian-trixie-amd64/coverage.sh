@@ -7,7 +7,7 @@ report=$2
 case "$profile" in
   openssl) flags=(--with-openssl --with-openssl-quic --with-nghttp3 --enable-threaded-resolver) ;;
   gnutls) flags=(--with-gnutls --with-ngtcp2 --with-nghttp3 --enable-threaded-resolver) ;;
-  debug-memory) flags=(--with-openssl --enable-debug --enable-curldebug --disable-threaded-resolver --disable-ares) ;;
+  debug-memory) flags=(--with-openssl --with-openssl-quic --with-nghttp3 --enable-debug --enable-curldebug --disable-threaded-resolver --disable-ares) ;;
   direct-ipv4) flags=(--with-openssl --disable-proxy --disable-ipv6 --without-libidn2) ;;
   *) exit 2 ;;
 esac
@@ -43,6 +43,7 @@ case "$profile" in
     if grep -E '^Features:.* (IPv6|IDN)( |$)' <<<"$version"; then exit 1; fi ;;
   debug-memory)
     grep -F 'OpenSSL/' <<<"$version"
+    grep -w HTTP3 <<<"$version"
     grep -w Debug <<<"$version"
     grep -w TrackMemory <<<"$version"
     if grep -w AsynchDNS <<<"$version"; then exit 1; fi ;;
@@ -54,6 +55,6 @@ status=0
 timeout --kill-after=30s 30m make -C tests test "PERLFLAGS=-I/recipe/tests -MFlushHarness" \
   "TFLAGS=-a -n -c ../src/curl -j4" >"$log" 2>"$log.err" || status=$?
 if grep -E '^TESTINFO: .* and [0-9]+ more\)' "$log"; then exit 1; fi
-grep -E '^(TESTDONE:|TESTINFO:|TESTFAIL:|FAIL-IGNORED |IGNORED: failed tests:|FAIL-RETRIED |\*\* ALERT! memory tracking)' "$log" || status=1
+grep -E '^(GnuTLS SRP client:|RUN: failed to start|GP-CURL-PASS |TESTDONE:|TESTINFO:|TESTFAIL:|FAIL-IGNORED |IGNORED: failed tests:|FAIL-RETRIED |\*\* ALERT! memory tracking)' "$log" || status=1
 python3 -I /recipe/tests/curl_cases.py "$report" "$log" "$log.err"
 exit "$status"
