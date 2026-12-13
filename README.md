@@ -22,7 +22,7 @@ and a debug HTTP/3 build with memory tracking and a synchronous resolver. A sepa
 exercises tests that require proxy support, IPv6 or IDN to be absent. Each uses the
 [pinned 1,850-case inventory](ci/debian-trixie-amd64/coverage.sh) before and after the recipe changes.
 Inspect each source-coverage artifact for missing IDs, lost passes and feature restrictions.
-For the exact pinned versions the [shared Actions policy](https://github.com/getpatched/actions/blob/83cc9cdfa78ad58d69e2b68fc177bbe8e9a970cd/scripts/curl-trixie.json) requires a complete list of test IDs and
+For the exact pinned versions the [shared Actions policy](https://github.com/getpatched/actions/blob/17677113366a7290dfd98d6ed5ba47486b5381ef/scripts/curl-trixie.json) requires a complete list of test IDs and
 reasons per profile. Every applicable test must pass in both phases. Missing IDs, truncated lists,
 changed exclusions, server failures and regressions block CI. The reports distinguish excluded
 cases from passes. This recipe targets Linux only.

@@ -4,6 +4,7 @@ set -euo pipefail
 python3 -I /recipe/tests/test_curl_cases.py
 profile=$1
 report=$2
+export GP_CURL_PROFILE="$profile"
 case "$profile" in
   openssl) flags=(--with-openssl --with-openssl-quic --with-nghttp3 --enable-threaded-resolver) ;;
   gnutls) flags=(--with-gnutls --with-ngtcp2 --with-nghttp3 --enable-threaded-resolver) ;;
