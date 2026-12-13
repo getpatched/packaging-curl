@@ -42,9 +42,10 @@ case "$profile" in
 esac
 
 log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+trap 'rm -f "$log" "$log.err"' EXIT
 status=0
-timeout --kill-after=30s 30m make -C tests test "TFLAGS=-a -n -c ../src/curl -j1" >"$log" 2>&1 || status=$?
+timeout --kill-after=30s 30m make -C tests test "PERLFLAGS=-I/recipe/tests -MFlushHarness" \
+  "TFLAGS=-a -n -c ../src/curl -j4" >"$log" 2>"$log.err" || status=$?
 grep -E '^(TESTDONE:|TESTINFO:|TESTFAIL:|FAIL-IGNORED |IGNORED: failed tests:|FAIL-RETRIED |\*\* ALERT! memory tracking)' "$log" || status=1
-python3 -I /recipe/tests/curl_cases.py "$report" "$log"
+python3 -I /recipe/tests/curl_cases.py "$report" "$log" "$log.err"
 exit "$status"
