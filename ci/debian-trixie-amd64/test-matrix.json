@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {"name": "openssl", "features": ["openssl", "http3"], "minimum": 1850},
+    {"name": "gnutls", "features": ["gnutls", "http3"], "minimum": 1850},
+    {"name": "direct-ipv4", "features": ["openssl", "no-proxy", "ipv4-only", "no-idn"], "minimum": 1850},
+    {"name": "debug-memory", "features": ["openssl", "http3", "debug", "track-memory", "sync-resolver"], "minimum": 1850}
+  ]
+}

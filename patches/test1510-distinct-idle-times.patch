@@ -1,0 +1,25 @@
+Description: Separate test 1510 transfers on the millisecond idle-age clock
+ Rapid localhost transfers can leave all four connections with the
+ same idle age. The test expects the newest connection to survive.
+ Space the requests with the existing libtest helper as in lib1506.
+ Keep all protocol and connection assertions, the timeout, and the
+ production library unchanged.
+Author: GetPatched Maintainers
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-12-13
+
+--- a/tests/libtest/lib1510.c
++++ b/tests/libtest/lib1510.c
+@@ -86,7 +86,11 @@
+     if(res)
+       goto test_cleanup;
+ 
++    /* Avoid ties in the millisecond idle-age comparison on loopback. */
++    if(i + 1 < NUM_URLS)
++      wait_ms(5);
++
+     abort_on_test_timeout();
+   }
+ 
+ test_cleanup:

@@ -1,0 +1,106 @@
+Description: Report exact upstream IDs and declare the HTTP proxy required by test 445.
+ Require successful engine enumeration and a precise CA capability result.
+ The isolated test servers are resolved only inside the curl harness. This
+ patch runs in the disposable test tree after source packaging.
+Author: GetPatched Maintainers
+Forwarded: no
+
+--- a/tests/data/test445
++++ b/tests/data/test445
+@@ -26,4 +26,5 @@
+ <client>
+ <features>
++proxy
+ gopher
+ dict
+--- a/tests/runtests.pl
++++ b/tests/runtests.pl
+@@ -59,4 +59,7 @@
+ use strict;
+ use warnings;
++use IO::Handle;
++# Avoid splitting case records across concurrent SSH helper output.
++STDOUT->autoflush(1);
+ use 5.006;
+ use POSIX qw(strftime);
+@@ -316,4 +319,5 @@
+ # Check if we have nghttpx available and if it talks http/3
+ my $nghttpx_h3 = 0;
++$ENV{"NGHTTPX"} = "/build/test-bin/nghttpx";
+ if (!$ENV{"NGHTTPX"}) {
+     $ENV{"NGHTTPX"} = checktestcmd("nghttpx");
+@@ -679,4 +683,11 @@
+             # TLS-SRP enabled
+             $feature{"TLS-SRP"} = $feat =~ /TLS-SRP/i;
++            if($feature{"GnuTLS"}) {
++                my $probe = `/build/test-bin/gnutls-srp`;
++                die "GnuTLS SRP probe failed" if $? || $probe !~ /^(supported|unimplemented)\n\z/;
++                die "GnuTLS SRP feature missing" if $probe eq "supported\n" && !$feature{"TLS-SRP"};
++                $feature{"TLS-SRP"} = 0 if $probe eq "unimplemented\n";
++                logmsg "GnuTLS SRP client: $probe";
++            }
+             # PSL enabled
+             $feature{"PSL"} = $feat =~ /PSL/i;
+@@ -1696,4 +1707,5 @@
+         else {
+             my @memdata=`$memanalyze "$logdir/$MEMDUMP"`;
++            die "Memory analyzer failed" if $?;
+             my $leak=0;
+             for(@memdata) {
+@@ -3051,4 +3063,5 @@
+                     elsif(!$error) {
+                         $ok++; # successful test counter
++                        logmsg "GP-CURL-PASS $testnum\n" if(!$short);
+                     }
+                 }
+@@ -3147,5 +3160,5 @@
+         # skipped
+         my $c=0;
+-        my $max = 9;
++        my $max = scalar @teststat;
+         for(0 .. scalar @teststat) {
+             my $t = $_;
+--- a/tests/sshhelp.pm
++++ b/tests/sshhelp.pm
+@@ -362,5 +362,5 @@
+ #
+ sub find_httptlssrv {
+-    my $p = find_exe_file_hpath($httptlssrvexe);
++    my $p = "/build/test-bin/gnutls-serv";
+     if($p) {
+         my @o = `"$p" -l`;
+--- a/tests/libtest/test307.pl
++++ b/tests/libtest/test307.pl
+@@ -34,9 +34,11 @@
+     exit 2;
+ }
+-while( <CURL> )
+-{
+-    exit 0 if ( /openssl/ );
++my @engines = <CURL>;
++if (!close(CURL) || @engines < 2 || shift(@engines) ne "Build-time engines:\n"
++    || grep { !/^  [a-zA-Z0-9_.-]+\n\z/ } @engines) {
++    print "Engine enumeration failed\n";
++    exit 2;
+ }
+-close CURL;
++exit 0 if grep { /^  openssl\n\z/ } @engines;
+ print "openssl engine not supported\n";
+ exit 1;
+--- a/tests/libtest/lib678.c
++++ b/tests/libtest/lib678.c
+@@ -109,7 +109,13 @@
+     if(e) {
+       w = curl_easy_setopt(e, CURLOPT_CAINFO_BLOB, &blob);
+-      if(w)
++      if(w == CURLE_NOT_BUILT_IN)
+         curl_mprintf("CURLOPT_CAINFO_BLOB is not supported\n");
++      else if(w)
++        curl_mprintf("CAINFO_BLOB probe failed\n");
+       curl_easy_cleanup(e);
++    }
++    else {
++      curl_mprintf("CAINFO_BLOB initialization failed\n");
++      w = CURLE_FAILED_INIT;
+     }
+     res = w;
