@@ -140,7 +140,8 @@ class Reporting(unittest.TestCase):
         for broken in ("NOT\nOK (", "1: exit FAILED\nOK (", "OK ("):
             self.run_log(passed.replace("--p----e--- OK (", broken), False)
         self.run_log("test 0001 SKIPPED: unsupported\n" + passed, False)
-        for marker in ("ERROR: cannot write file", "error: test1:42: %endif had no %if",
+        for marker in ("SKIP: unexpected", "XFAIL: 1", "not ok 1", "1: FAIL: 1",
+                       "ERROR: cannot write file", "error: test1:42: %endif had no %if",
                        "RUN: failed to start the HTTP/3 server", "GnuTLS SRP client: supported",
                        "1: protocol FAILED!", "1: data FAILED:", "1: exit FAILED", "** MEMORY FAILURE",
                        "FAIL 1: 'first' HTTP", "RETRIED: failed tests: 1"):

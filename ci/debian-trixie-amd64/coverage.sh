@@ -55,7 +55,9 @@ trap 'rm -f "$log" "$log.err"' EXIT
 status=0
 timeout --kill-after=30s 30m make -C tests test "PERLFLAGS=-I/recipe/tests -MFlushHarness" \
   "TFLAGS=-a -n -c ../src/curl -j4" >"$log" 2>"$log.err" || status=$?
-if grep -E '^TESTINFO: .* and [0-9]+ more\)' "$log"; then exit 1; fi
-grep -E '^(GnuTLS SRP client:|RUN: failed to start|GP-CURL-PASS |TESTDONE:|TESTINFO:|TESTFAIL:|FAIL-IGNORED |IGNORED: failed tests:|FAIL-RETRIED |\*\* ALERT! memory tracking)' "$log" || status=1
+# Retain both streams for the standard shared failure and skip policy.
+cat "$log"
+printf '\n'
+cat "$log.err" >&2
 python3 -I /recipe/tests/curl_cases.py "$report" "$log" "$log.err"
 exit "$status"

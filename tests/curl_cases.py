@@ -9,10 +9,12 @@ text = log.read_text(errors="replace")
 seen = {}
 # No diagnostic stream may supply a success or cancel a failure.
 failure = re.compile(r"\bFAILED\b|\*\* MEMORY FAILURE|^\s*FAIL(?:\s+\d+)?[: ]|FAIL-IGNORED|FAIL-RETRIED|(?:IGNORED|RETRIED): failed tests:")
-diagnostic_error = re.compile(r"(?im)^\s*(?:\d+:\s*)?error:")
-if diagnostic_error.search(text) or diagnostic_error.search(diagnostics.read_text(errors="replace")):
+diagnostic_error = re.compile(
+    r"(?im)^\s*(?:\d+:\s*)?(?:error:|(?:SKIP|XFAIL|XPASS|FAIL)\s*:|not ok\b)")
+stderr = diagnostics.read_text(errors="replace")
+if any(diagnostic_error.search(re.sub(r"\x1b\[[0-9;]*m", "", stream)) for stream in (text, stderr)):
     sys.exit("Curl harness error")
-for line in diagnostics.read_text(errors="replace").splitlines():
+for line in stderr.splitlines():
     if failure.search(line) or re.search(r"RUN: failed to start|GnuTLS SRP client:|GP-CURL-PASS|TESTFAIL:|TESTDONE:|TESTINFO:|SKIPPED:|\*\* ALERT! memory tracking", line):
         sys.exit("Unexpected harness outcome on stderr")
 
