@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {"name": "openssl", "features": ["openssl", "http3"], "minimum": 1850},
+    {"name": "gnutls", "features": ["gnutls", "http3"], "minimum": 1850},
+    {"name": "debug-memory", "features": ["openssl", "debug", "track-memory", "sync-resolver"], "minimum": 1850}
+  ]
+}
