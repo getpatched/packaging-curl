@@ -134,7 +134,8 @@ class Reporting(unittest.TestCase):
         for broken in ("NOT\nOK (", "1: exit FAILED\nOK (", "OK ("):
             self.run_log(passed.replace("--p----e--- OK (", broken), False)
         self.run_log("test 0001 SKIPPED: unsupported\n" + passed, False)
-        for marker in ("1: protocol FAILED!", "1: data FAILED:", "1: exit FAILED", "** MEMORY FAILURE",
+        for marker in ("RUN: failed to start the HTTP/3 server", "GnuTLS SRP client: supported",
+                       "1: protocol FAILED!", "1: data FAILED:", "1: exit FAILED", "** MEMORY FAILURE",
                        "FAIL 1: 'first' HTTP", "RETRIED: failed tests: 1"):
             self.assertEqual(self.run_log(marker + "\n" + passed, False), [])
             self.assertEqual(self.run_log(passed, False, stderr=marker), [])

@@ -9,7 +9,7 @@ seen = {}
 # No diagnostic stream may supply a success or cancel a failure.
 failure = re.compile(r"\bFAILED\b|\*\* MEMORY FAILURE|^\s*FAIL(?:\s+\d+)?[: ]|FAIL-IGNORED|FAIL-RETRIED|(?:IGNORED|RETRIED): failed tests:")
 for line in diagnostics.read_text(errors="replace").splitlines():
-    if failure.search(line) or re.search(r"GP-CURL-PASS|TESTFAIL:|TESTDONE:|TESTINFO:|SKIPPED:|\*\* ALERT! memory tracking", line):
+    if failure.search(line) or re.search(r"RUN: failed to start|GnuTLS SRP client:|GP-CURL-PASS|TESTFAIL:|TESTDONE:|TESTINFO:|SKIPPED:|\*\* ALERT! memory tracking", line):
         sys.exit("Unexpected harness outcome on stderr")
 
 
@@ -59,6 +59,11 @@ def classify(key, when):
 
 
 
+if "RUN: failed to start" in text:
+    sys.exit("Server startup failed")
+probes = [line for line in text.splitlines() if "GnuTLS SRP client:" in line]
+if probes and probes != ["GnuTLS SRP client: unimplemented"]:
+    sys.exit("Unexpected SRP client evidence")
 previous = ""
 for line in text.splitlines():
     if re.fullmatch(flags + " *", previous) and line.startswith("OK ("):
