@@ -21,7 +21,7 @@ Forwarded: no
 +$ENV{"NGHTTPX"} = "/build/test-bin/nghttpx";
  if (!$ENV{"NGHTTPX"}) {
      $ENV{"NGHTTPX"} = checktestcmd("nghttpx");
-@@ -679,3 +680,10 @@
+@@ -679,4 +680,11 @@
              # TLS-SRP enabled
              $feature{"TLS-SRP"} = $feat =~ /TLS-SRP/i;
 +            if($feature{"GnuTLS"}) {
@@ -32,6 +32,7 @@ Forwarded: no
 +                logmsg "GnuTLS SRP client: $probe";
 +            }
              # PSL enabled
+             $feature{"PSL"} = $feat =~ /PSL/i;
 @@ -3051,4 +3059,5 @@
                      elsif(!$error) {
                          $ok++; # successful test counter
