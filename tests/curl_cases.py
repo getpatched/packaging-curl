@@ -31,7 +31,33 @@ verified = re.compile(
 positions = {}
 denominator = None
 failed_ids = set()
-explicit_skips = set()
+explicit_skips = {}
+preflight = set()
+runtime = set()
+
+
+def stage(reason):
+    # runtests.pl filters features before numbering. servers.pm can emit
+    # similar diagnostics only after the test has received an ordinal.
+    if (reason.startswith("failed starting ") or reason.endswith(" server support")
+            or reason in ("no gnutls-serv (with SRP support)", "openssl engine not supported",
+                          "CURLOPT_CAINFO_BLOB is not supported")):
+        return "runtime"
+    if reason in ("curl lacks TLS-SRP support", "curl lacks TLS-EXT support"):
+        return "ambiguous"
+    if reason.startswith(("curl lacks ", "curl has ", "disabled by ")):
+        return "preflight"
+    return "ambiguous"
+
+
+def classify(key, when):
+    if when == "preflight":
+        preflight.add(key)
+    elif when == "runtime":
+        runtime.add(key)
+
+
+
 previous = ""
 for line in text.splitlines():
     if re.fullmatch(flags + " *", previous) and line.startswith("OK ("):
@@ -41,7 +67,8 @@ for line in text.splitlines():
         key = int(skipped_line[1])
         if key in explicit_skips or key not in expected:
             sys.exit("Unexpected or duplicate explicit skip")
-        explicit_skips.add(key)
+        explicit_skips[key] = line.split("SKIPPED:", 1)[1].strip()
+        classify(key, stage(explicit_skips[key]))
     elif failure.search(line):
         # A failed run must still retain the final list of failing IDs.
         if "RETRIED" in line:
@@ -82,10 +109,17 @@ skips = re.findall(r"^TESTINFO: (\d+) tests were skipped due to these restraints
 success = re.findall(r"^TESTDONE: (\d+) tests out of (\d+) reported OK:", text, re.M)
 groups = re.findall(r'^TESTINFO: "(.+)" (\d+) times? \(([0-9, ]+?)(?: and (\d+) more)?\)$', text, re.M)
 deferred = {}
+cutoffs = []
+mixed = set()
+group_names = set()
 disabled = {int(x) for x in Path("tests/data/DISABLED").read_text().split("%if", 1)[0].splitlines()
             if x.strip().isdigit()}
 for why, count, listed, more in groups:
-    ids = {int(k) for k in listed.split(", ")}
+    ordered = [int(k) for k in listed.split(", ")]
+    ids = set(ordered)
+    if why in group_names or ordered != sorted(ids) or len(ids) != min(9, int(count)):
+        sys.exit("Unexpected skip list structure")
+    group_names.add(why)
     rest = int(more or 0)
     if len(ids) + rest != int(count):
         sys.exit("Inconsistent upstream skip group")
@@ -96,11 +130,17 @@ for why, count, listed, more in groups:
             sys.exit("Progress denominator includes disabled cases")
         value = "disabled\tupstream"
         if ids <= disabled and len(disabled) == int(count):
+            if ordered != sorted(disabled)[:9]:
+                sys.exit("Disabled skip list does not match the pinned IDs")
             ids, rest = disabled, 0
     for key in ids:
+        if key in explicit_skips and explicit_skips[key] != why:
+            sys.exit("Inconsistent reported skip reason")
+        classify(key, stage(why))
         record(key, value)
     if rest:
         deferred[why] = (rest, value)
+        cutoffs.extend([(max(ids), stage(why))] * rest)
 
 passed = sum(v == "pass" for v in seen.values())
 ran = passed + sum(v.startswith("fail") for v in seen.values())
@@ -120,18 +160,37 @@ if complete and deferred:
     if len(remaining) != sum(n for n, _ in deferred.values()):
         sys.exit("Unreconciled skip IDs")
     reason = next(iter(deferred.values()))[1] if len(deferred) == 1 else "skip\ttruncated-reasons"
-    for key in remaining:
+    stages = {stage(why) for why in deferred}
+    # The first nine IDs per restraint are printed in ascending order.
+    if len(stages) > 1:
+        if "ambiguous" in stages:
+            sys.exit("Unresolved skip stages")
+        mixed = remaining
+    for key, (cutoff, _) in zip(sorted(remaining), sorted(cutoffs)):
+        if key <= cutoff:
+            sys.exit("Omitted skip precedes an explicitly listed ID")
+        if key in explicit_skips:
+            sys.exit("Unrecognized deferred skip reason")
+        if len(stages) == 1:
+            classify(key, next(iter(stages)))
         record(key, reason)
 if not disabled <= expected or any(key in seen and seen[key] != "disabled\tupstream" for key in disabled):
     sys.exit("Unconditional disabled cases disagree with results")
 # Parallel workers may finish in any order. The harness assigns ordinals
 # in ascending ID order after preflight, before any runtime skips.
 if denominator is not None:
-    available = sorted(expected - disabled)
+    available = sorted(expected - disabled - preflight)
     rank = {key: i for i, key in enumerate(available, 1)}
-    required = {key for key, value in seen.items() if value == "pass" or value.startswith("fail")}
+    required = runtime | {key for key, value in seen.items() if value == "pass" or value.startswith("fail")}
     if not required <= rank.keys():
         sys.exit("Disabled test reported as executed")
+    # For mixed truncated lists, track feasible counts of runtime
+    # omissions. Each printed cutoff must precede its omitted IDs.
+    from bisect import bisect_left
+    starts = {kind: sorted(limit for limit, tag in cutoffs if tag == kind)
+              for kind in ("runtime", "preflight")}
+    possible = {0}
+    consumed = 0
     prior = 0
     assigned = 0
     for current, key in [*sorted(positions.items()), (denominator + 1, None)]:
@@ -140,7 +199,29 @@ if denominator is not None:
         if not 0 <= gap <= limit - prior - 1 or sum(
                 k in required for k in available[prior:limit - 1]) > gap:
             sys.exit("Impossible case-to-counter assignment")
+        if mixed:
+            interval = available[prior:limit - 1]
+            slots = [k for k in interval if k in mixed]
+            known = sum(k in required for k in interval)
+            flexible = len(interval) - known - len(slots)
+            low = max(0, gap - known - flexible)
+            high = min(len(slots), gap - known)
+            if slots:
+                candidates = {(r, r) for r in possible}
+                for slot in slots:
+                    consumed += 1
+                    runtime_max = bisect_left(starts["runtime"], slot)
+                    runtime_min = consumed - bisect_left(starts["preflight"], slot)
+                    candidates = {(old, r + extra) for old, r in candidates for extra in (0, 1)
+                                  if runtime_min <= r + extra <= runtime_max and r + extra - old <= high}
+                    if not candidates:
+                        sys.exit("Impossible truncated skip assignment")
+                possible = {n for old, n in candidates if low <= n - old <= high}
+                if not possible:
+                    sys.exit("Inconsistent runtime skip count")
         prior, assigned = limit, current
+    if mixed and len(starts["runtime"]) not in possible:
+        sys.exit("Incomplete assignment of truncated skips")
 if disabled - seen.keys():
     complete = False
 if any(seen.get(key) != "fail\tharness" for key in failed_ids):
