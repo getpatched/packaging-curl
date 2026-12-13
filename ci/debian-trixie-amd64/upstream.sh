@@ -1,37 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Exercise file transfers and require a positive pass for the loopback cache test.
+# Require positive results from both builds, including the normally flaky case.
 cases=(204 205 231 1016 1017 1018 1019 1020 1510)
-log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
 
-status=0
-timeout --kill-after=10s 180s make -C debian/build/tests am-test \
-  "TFLAGS=-n -c ../src/curl ${cases[*]}" >"$log" 2>&1 || status=$?
-cat "$log"
+for build in build build-gnutls; do
+  status=0
+  timeout --kill-after=10s 180s make -C "debian/$build/tests" am-test \
+    "TFLAGS=-n -c ../src/curl ${cases[*]}" >"$logs/$build.log" 2>&1 || status=$?
+  cat "$logs/$build.log"
+  printf '%s\n' "$status" >"$logs/$build.status"
+done
 
-python3 - "$log" "$status" "${cases[@]}" <<'PY'
+python3 - "$logs" "${cases[@]}" <<'PY'
+from collections import Counter
 import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-log, status, *cases = sys.argv[1:]
-output = Path(log).read_text(errors="replace")
-passed = set(re.findall(r"^PASS: (\d+) - ", output, re.MULTILINE))
+logs = Path(sys.argv[1])
+cases = sys.argv[2:]
 suite = ET.Element("testsuite", name="curl upstream transfers and connection cache")
 failures = 0
-for number in cases:
-    case = ET.SubElement(suite, "testcase", classname="curl.upstream", name=f"test{number}")
-    if number not in passed:
-        ET.SubElement(case, "failure", message="The upstream harness did not report a pass")
+for build, backend in (("build", "openssl"), ("build-gnutls", "gnutls")):
+    output = (logs / f"{build}.log").read_text(errors="replace")
+    status = (logs / f"{build}.status").read_text().strip()
+    passed = Counter(re.findall(r"^PASS: (\d+) - ", output, re.MULTILINE))
+    for number in cases:
+        case = ET.SubElement(suite, "testcase", classname=f"curl.{backend}", name=f"test{number}")
+        if passed[number] != 1:
+            ET.SubElement(case, "failure", message=f"Expected one pass, saw {passed[number]}")
+            failures += 1
+    if status != "0":
+        case = ET.SubElement(suite, "testcase", classname=f"curl.{backend}", name="harness")
+        ET.SubElement(case, "failure", message=f"The upstream harness exited with {status}")
         failures += 1
-
-if status != "0" and failures == 0:
-    case = ET.SubElement(suite, "testcase", classname="curl.upstream", name="harness")
-    ET.SubElement(case, "failure", message=f"The upstream harness exited with {status}")
-    failures += 1
 
 suite.set("tests", str(len(suite)))
 suite.set("failures", str(failures))
