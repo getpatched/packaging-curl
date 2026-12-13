@@ -8,6 +8,7 @@ GitHub Actions builds the patched Debian packages, verifies a signed APT install
 
 - [Source pin](baseline/source-pin.json)
 - [Trixie packaging target](targets/debian/trixie-amd64.json)
+- [Test-only timing patch](patches/test1510-distinct-idle-times.patch) separates loopback requests by 5 ms so curl can distinguish their idle ages. Both native builds retain test 1510. The supplemental suite also requires an explicit pass for 1510 alongside eight file-transfer cases.
 - [Backport](patches/CVE-2026-94266-debian.patch)
 
 Package CI tests the target distribution and architecture in Linux containers. The containers share the runner kernel. This recipe has no kernel-specific test matrix. [GetPatched support scope](https://github.com/getpatched/platform/blob/main/docs/project-policies.md#support-scope)

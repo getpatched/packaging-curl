@@ -41,6 +41,35 @@
           "patchedExpectation": "The installed curl CLI copies the local fixture byte for byte."
         }
       ]
+    },
+    {
+      "id": "test1510-distinct-idle-times",
+      "kind": "build-compatibility",
+      "file": "test1510-distinct-idle-times.patch",
+      "sha256": "3eab9afd330c9c8d59ddfb1c26885076223d556c774cd4d3a96455af952a4331",
+      "title": "Give connection-cache test 1510 distinct idle times",
+      "description": "Space the four loopback transfers so their idle ages differ at millisecond resolution. Keep every expected connection message.",
+      "license": "MIT",
+      "cves": [],
+      "appliesTo": [
+        {
+          "target": "debian-trixie-amd64",
+          "sourceVersion": "8.14.1-2+deb13u7"
+        }
+      ],
+      "dep3": {
+        "origin": "GetPatched test harness timing fix",
+        "forwarded": "no",
+        "lastUpdate": "2026-12-13"
+      },
+      "tests": [
+        {
+          "id": "connection-cache-limit",
+          "runner": "ci/debian-trixie-amd64/upstream.sh",
+          "fixtures": [],
+          "patchedExpectation": "All four HTTP requests and all four connection messages match the original test 1510 expectations."
+        }
+      ]
     }
   ]
 }
