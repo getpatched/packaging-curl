@@ -27,6 +27,23 @@ class Reporting(unittest.TestCase):
             self.assertEqual(result.returncode == 0, success, result.stderr)
             return report.read_text().splitlines()[count:]
 
+    def test_serial_replay(self):
+        with tempfile.TemporaryDirectory() as work:
+            stdout = Path(work) / "out"
+            stderr = Path(work) / "err"
+            # Straddle a common pipe boundary and omit trailing newlines.
+            data = b"x" * 4093 + b"\nGP-CURL-PASS 3000"
+            stdout.write_bytes(data)
+            for message in (b"Certificate request self-signature ok", b"SKIP: unexpected", b"FAIL: 1"):
+                stderr.write_bytes(message)
+                result = subprocess.run(["bash", Path(__file__).with_name("replay.sh"), stdout, stderr],
+                                        capture_output=True, check=True)
+                self.assertEqual(result.stdout, data + b"\n" + message + b"\n")
+                self.assertEqual(result.stderr, b"")
+            with self.assertRaises(subprocess.CalledProcessError):
+                subprocess.run(["bash", Path(__file__).with_name("replay.sh"), stdout, Path(work) / "missing"],
+                               capture_output=True, check=True)
+
     def test_marker_identity(self):
         log = ("test 0001...[first]\n--p----e--- OK (1   out of 1, remaining: 00:01, took 0.1s, duration: 00:01)\n"
                "TESTDONE: 1 tests were considered during 1 seconds.\n"
