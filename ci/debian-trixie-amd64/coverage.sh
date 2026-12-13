@@ -55,9 +55,8 @@ trap 'rm -f "$log" "$log.err"' EXIT
 status=0
 timeout --kill-after=30s 30m make -C tests test "PERLFLAGS=-I/recipe/tests -MFlushHarness" \
   "TFLAGS=-a -n -c ../src/curl -j4" >"$log" 2>"$log.err" || status=$?
-# Retain both streams for the standard shared failure and skip policy.
-cat "$log"
-printf '\n'
-cat "$log.err" >&2
+# Replay both files on one descriptor. Docker may interleave stdout and stderr
+# within a marker even when two separate writes happen sequentially.
+bash /recipe/tests/replay.sh "$log" "$log.err"
 python3 -I /recipe/tests/curl_cases.py "$report" "$log" "$log.err"
 exit "$status"
