@@ -15,6 +15,15 @@ Package CI tests the target distribution and architecture in Linux containers. T
 
 [Package manifest](package-manifest.json) · [Patch metadata](patches/metadata.json)
 
+### What Package CI proves for CVE-2026-94266
+
+Package CI fails if either advisory check is missing or does not pass:
+
+- [upstream.sh](ci/debian-trixie-amd64/upstream.sh) runs upstream test 1876 on the OpenSSL and GnuTLS builds. The case is the upstream regression from commit `7a6bd027d0de2b6857472d35da090ef60cc29f19`, copied from [tests/fixtures/test1876](tests/fixtures/test1876) into this subset only. That file remains under the curl license in [LICENSES/debian-copyright](LICENSES/debian-copyright). It is not part of the pinned 1,850-case inventory.
+- After the built packages are installed, [smoke.sh](ci/debian-trixie-amd64/smoke.sh) runs [netrc-effective-url.py](ci/debian-trixie-amd64/netrc-effective-url.py). The check uses synthetic `.netrc` credentials and one loopback HTTP relative redirect, and requires `%{url_effective}` to be the credential-free redirect target.
+
+Platform verifies the installed baseline and the installed candidate separately. A green Package CI run does not close that gate.
+
 ### Paired source tests on Debian Trixie amd64
 
 The [test profiles](ci/debian-trixie-amd64/test-matrix.json) add OpenSSL and GnuTLS builds with HTTP/3

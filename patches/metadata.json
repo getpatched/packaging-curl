@@ -30,15 +30,28 @@
       },
       "tests": [
         {
-          "id": "installed-file-transfer",
-          "runner": "ci/debian-trixie-amd64/smoke.sh",
+          "id": "upstream-test-1876",
+          "runner": "ci/debian-trixie-amd64/upstream.sh",
           "fixtures": [
             {
-              "path": "tests/fixtures/file-transfer.txt",
-              "sha256": "06b8e2f9a3ab0fa55eb0eda11e7e377c3636d826baa70beda5e5a89110d26499"
+              "path": "tests/fixtures/test1876",
+              "sha256": "f60dbab278d78122fb914fdcb5a29a85ad9880ef4e077baaeaac5579cdb808a9"
             }
           ],
-          "patchedExpectation": "The installed curl CLI copies the local fixture byte for byte."
+          "baselineExpectation": "Upstream test 1876 is the advisory regression for CURLINFO_EFFECTIVE_URL after .netrc authentication and a relative redirect. Package CI records that description only and does not run an unpatched case.",
+          "patchedExpectation": "The OpenSSL and GnuTLS builds each report one PASS for test 1876, and each harness reports every selected case OK."
+        },
+        {
+          "id": "CVE-2026-94266-netrc-redirect-effective-url",
+          "runner": "ci/debian-trixie-amd64/netrc-effective-url.py",
+          "fixtures": [
+            {
+              "path": "tests/fixtures/netrc-loopback",
+              "sha256": "dd7907a03b4cd176fe91ad943547aff376f14aa5376e633809cf81ab5761c44a"
+            }
+          ],
+          "baselineExpectation": "An unpatched curl can leave .netrc userinfo in CURLINFO_EFFECTIVE_URL after a relative redirect. Package CI records that description only and does not run an unpatched case.",
+          "patchedExpectation": "After the candidate packages are installed, smoke.sh runs this check. With the synthetic loopback .netrc and one relative HTTP redirect on 127.0.0.1, %{url_effective} is the credential-free redirect target."
         }
       ]
     },
