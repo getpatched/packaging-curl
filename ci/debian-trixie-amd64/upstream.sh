@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Require positive results from both builds, including the normally flaky case.
-cases=(204 205 231 1016 1017 1018 1019 1020 1510)
+# Require positive results from both builds, including the normally flaky case
+# and upstream advisory test 1876. That case is not in the Debian 8.14.1
+# inventory, so copy the pinned fixture into each build tree before the run.
+# The harness may warn that 1876 is absent from tests/data/Makefile.am.
+# The case still runs. A missing PASS fails this script.
+cases=(204 205 231 1016 1017 1018 1019 1020 1510 1876)
+fixture=$(dirname "$0")/../../tests/fixtures/test1876
+test -s "$fixture"
+for build in build build-gnutls; do
+  dest="debian/$build/tests/data/test1876"
+  test -d "debian/$build/tests/data"
+  cp "$fixture" "$dest"
+  cmp -s "$fixture" "$dest"
+done
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
@@ -35,9 +47,11 @@ for build, backend in (("build", "openssl"), ("build-gnutls", "gnutls")):
     status = (logs / f"{build}.status").read_text().strip()
     passed = Counter(re.findall(r"^PASS: (\d+) - ", output, re.MULTILINE))
     totals = re.findall(r"^TESTDONE:.*$", output, re.MULTILINE)
-    if (passed != Counter(cases) or len(re.findall(r"^PASS:", output, re.MULTILINE)) != len(cases)
-            or len(totals) != 2 or not re.fullmatch(r"TESTDONE: 9 tests were considered during \d+ seconds\.", totals[0])
-            or totals[1] != "TESTDONE: 9 tests out of 9 reported OK: 100%"):
+    count = len(cases)
+    if (passed != Counter(cases) or len(re.findall(r"^PASS:", output, re.MULTILINE)) != count
+            or len(totals) != 2
+            or not re.fullmatch(rf"TESTDONE: {count} tests were considered during \d+ seconds\.", totals[0])
+            or totals[1] != f"TESTDONE: {count} tests out of {count} reported OK: 100%"):
         sys.exit(f"Missing, extra or malformed results in {backend}")
     for number in cases:
         case = ET.SubElement(suite, "testcase", classname=f"curl.{backend}", name=f"test{number}")
